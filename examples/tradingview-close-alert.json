@@ -1,0 +1,6 @@
+{
+  "type": "close",
+  "symbol": "{{ticker}}",
+  "price": "{{close}}",
+  "entry": "2345.12"
+}

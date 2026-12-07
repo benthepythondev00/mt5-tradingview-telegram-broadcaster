@@ -1,0 +1,15 @@
+{
+  "name": "signal-broadcaster-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted relay that turns MT5 Expert Advisor events and TradingView alerts into Telegram signal messages.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

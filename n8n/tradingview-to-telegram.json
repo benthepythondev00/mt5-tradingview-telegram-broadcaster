@@ -1,0 +1,85 @@
+{
+  "name": "TradingView alert to Telegram signal",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tradingview-signal",
+        "options": {}
+      },
+      "id": "3f2a5c70-1d41-4c25-9a3e-6c0f1b7d2a11",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        0
+      ],
+      "webhookId": "3f2a5c70-1d41-4c25-9a3e-6c0f1b7d2a11"
+    },
+    {
+      "parameters": {
+        "jsCode": "const incoming = $input.first().json;\nconst raw = incoming.body !== undefined ? incoming.body : incoming;\nlet payload = raw;\nfor (let attempt = 0; attempt < 2 && typeof payload === 'string'; attempt += 1) {\n  payload = JSON.parse(payload);\n}\nif (payload === null || typeof payload !== 'object') {\n  throw new Error('the alert message must be a JSON object');\n}\n\nconst allowed = ['entry', 'update', 'close', 'sl_hit', 'tp_hit', 'notice'];\nconst aliases = { open: 'entry', exit: 'close', closed: 'close', tp: 'tp_hit', sl: 'sl_hit' };\nconst rawType = String(payload.type || '').trim().toLowerCase();\nconst type = aliases[rawType] || rawType;\nif (!allowed.includes(type)) {\n  throw new Error('type must be one of ' + allowed.join(', '));\n}\n\nconst symbol = String(payload.symbol || '').trim().toUpperCase();\nconst side = String(payload.side || '').trim().toLowerCase();\nconst tps = [];\nif (Array.isArray(payload.tps)) tps.push(...payload.tps);\nif (payload.tp !== undefined) tps.push(payload.tp);\nfor (const key of ['tp1', 'tp2', 'tp3']) {\n  if (payload[key] !== undefined) tps.push(payload[key]);\n}\n\nconst escape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst lines = [];\nif (type === 'notice') {\n  lines.push('<b>' + escape(payload.label || 'Signal relay') + '</b>');\n  lines.push(escape(payload.notes || ''));\n} else {\n  if (!symbol) throw new Error('symbol is required');\n  const title = type === 'entry' ? (side ? side.toUpperCase() + ' ' : '') + symbol : type.replace('_', ' ').toUpperCase() + ' ' + symbol;\n  const price = payload.price !== undefined ? payload.price : (type === 'entry' ? payload.entry : undefined);\n  lines.push('<b>' + escape(title) + '</b>' + (price !== undefined ? ' @ ' + escape(price) : ''));\n  if (type !== 'entry' && payload.entry !== undefined) lines.push('Entry ' + escape(payload.entry));\n  if (payload.sl !== undefined) lines.push('SL ' + escape(payload.sl));\n  tps.forEach((tp, index) => lines.push((tps.length > 1 ? 'TP' + (index + 1) : 'TP') + ' ' + escape(tp)));\n  if (payload.volume !== undefined) lines.push('Volume ' + escape(payload.volume));\n  if (payload.rr !== undefined) lines.push('R:R ' + escape(payload.rr));\n  if (payload.notes) lines.push(escape(payload.notes));\n  if (payload.label) lines.push(escape(payload.label));\n}\n\nreturn [{ json: { text: lines.filter(Boolean).join('\\n') } }];"
+      },
+      "id": "8b1c9e44-7a52-4f18-bd67-2e91a4c5f033",
+      "name": "Validate and format",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.TELEGRAM_CHAT_ID, text: $json.text, parse_mode: 'HTML', disable_web_page_preview: true }) }}",
+        "options": {}
+      },
+      "id": "c7d4e129-5b38-4a06-8f52-90b3de1a7c44",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate and format",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and format": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

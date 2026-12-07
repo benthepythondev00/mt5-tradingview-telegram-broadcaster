@@ -1,0 +1,8 @@
+{
+  "type": "entry",
+  "symbol": "{{ticker}}",
+  "side": "long",
+  "entry": "{{close}}",
+  "sl": "2330.00",
+  "tp": "2370.00"
+}
